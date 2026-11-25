@@ -6,30 +6,31 @@ controller:
     half_distance_y: 0.4
     use_global_velocity: false
     global_frame: odom
+    
 
     left_front_wheel_joint_pid:
-      p: 0.0
-      i: 0.0
+      p: 0.6
+      i: 0.05
       d: 0.0
-      i_clamp: 5.0
+      i_clamp: 1.0
       antiwindup: true
     right_front_wheel_joint_pid:
       p: 0.0
       i: 0.0
       d: 0.0
-      i_clamp: 5.0
+      i_clamp: 1.0
       antiwindup: true
     left_back_wheel_joint_pid:
       p: 0.0
       i: 0.0
       d: 0.0
-      i_clamp: 5.0
+      i_clamp: 1.0
       antiwindup: true
     right_back_wheel_joint_pid:
       p: 0.0
       i: 0.0
       d: 0.0
-      i_clamp: 5.0
+      i_clamp: 1.0
       antiwindup: true
 
   joint_state_controller:
