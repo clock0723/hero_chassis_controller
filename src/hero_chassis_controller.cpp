@@ -17,6 +17,7 @@ bool HeroChassisController::init(hardware_interface::EffortJointInterface* effor
   controller_nh.param("half_distance_y", half_distance_y, half_distance_y);
   controller_nh.param("use_global_velocity", global_cmd_, false);
   controller_nh.param("global_frame", frame_, frame_);
+  controller_nh.param("cmd_vel_timeout", cmd_vel_timeout_, cmd_vel_timeout_);
   algorithm_.setWheelData(wheel_r, half_distance_x, half_distance_y);
 
   left_front_joint_ = effort_joint_interface->getHandle("left_front_wheel_joint");
@@ -65,11 +66,14 @@ void HeroChassisController::starting(const ros::Time& /*time*/)
   left_back_pid_.reset();
   right_back_pid_.reset();
   pose_ = {0.0, 0.0, 0.0};
+  last_cmd_seconds_ = 0.0;
 }
 
 void HeroChassisController::update(const ros::Time& time, const ros::Duration& period)
 {
-  const geometry_msgs::Twist cmd = *cmd_vel_buffer_.readFromRT();
+  geometry_msgs::Twist cmd = *cmd_vel_buffer_.readFromRT();
+  if (time.toSec() - last_cmd_seconds_.load() > cmd_vel_timeout_)
+    cmd = geometry_msgs::Twist();
   ChassisVelocity cmd_vel;
   cmd_vel.velocity_x = cmd.linear.x;
   cmd_vel.velocity_y = cmd.linear.y;
@@ -166,6 +170,7 @@ void HeroChassisController::cmdVelCallback(const geometry_msgs::Twist& msg)
   }
 
   cmd_vel_buffer_.writeFromNonRT(cmd);
+  last_cmd_seconds_ = ros::Time::now().toSec();
 }
 
 }  // namespace hero_chassis_controller

@@ -13,6 +13,7 @@
 #include <tf/transform_broadcaster.h>
 #include <tf/transform_listener.h>
 
+#include <atomic>
 #include <memory>
 #include <string>
 
@@ -69,6 +70,7 @@ class HeroChassisController : public controller_interface::Controller<hardware_i
   tf::TransformBroadcaster tf_broadcaster_;
   tf::TransformListener tf_listener_;
   realtime_tools::RealtimeBuffer<geometry_msgs::Twist> cmd_vel_buffer_;
+  std::atomic<double> last_cmd_seconds_{0.0};
   std::unique_ptr<realtime_tools::RealtimePublisher<std_msgs::Float64>> target_left_front_wheel_velocity_publisher_;
   std::unique_ptr<realtime_tools::RealtimePublisher<std_msgs::Float64>> target_right_front_wheel_velocity_publisher_;
   std::unique_ptr<realtime_tools::RealtimePublisher<std_msgs::Float64>> target_left_back_wheel_velocity_publisher_;
@@ -81,6 +83,7 @@ class HeroChassisController : public controller_interface::Controller<hardware_i
   Algorithm algorithm_;
   bool global_cmd_{false};
   std::string frame_{"odom"};
+  double cmd_vel_timeout_{0.5};
   ChassisPose pose_{0.0, 0.0, 0.0};
 };
 
