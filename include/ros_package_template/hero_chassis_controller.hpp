@@ -57,6 +57,8 @@ class HeroChassisController : public controller_interface::Controller<hardware_i
    */
   void cmdVelCallback(const geometry_msgs::Twist& msg);
 
+  WheelVelocity limitTargetAcceleration(const WheelVelocity& target, double period);
+
   hardware_interface::JointHandle left_front_joint_;
   hardware_interface::JointHandle right_front_joint_;
   hardware_interface::JointHandle left_back_joint_;
@@ -88,7 +90,9 @@ class HeroChassisController : public controller_interface::Controller<hardware_i
   std::string frame_{"odom"};
   double cmd_vel_timeout_{0.5};
   ChassisPose pose_{0.0, 0.0, 0.0};
-  // 截止频率，单位 Hz。rqt_reconfigure 线程写，控制线程读
+  WheelVelocity last_target_{0.0, 0.0, 0.0, 0.0};
+  double acceleration_limit_{25.0};
+  double effort_limit_{5.0};
   std::atomic<double> cutoff_frequency_{0.0};
   std::shared_ptr<dynamic_reconfigure::Server<HeroChassisControllerConfig>> reconfigure_server_;
 };

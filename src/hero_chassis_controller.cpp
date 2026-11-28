@@ -1,11 +1,20 @@
 // Copyright 2026 clock0723
 #include "ros_package_template/hero_chassis_controller.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <pluginlib/class_list_macros.hpp>
 
 namespace hero_chassis_controller
 {
+namespace
+{
+double limit(double value, double range)
+{
+  return std::max(-range, std::min(range, value));
+}
+}  // namespace
+
 bool HeroChassisController::init(hardware_interface::EffortJointInterface* effort_joint_interface,
                                  ros::NodeHandle& /*root_nh*/, ros::NodeHandle& controller_nh)
 {
@@ -18,6 +27,8 @@ bool HeroChassisController::init(hardware_interface::EffortJointInterface* effor
   controller_nh.param("use_global_velocity", global_cmd_, false);
   controller_nh.param("global_frame", frame_, frame_);
   controller_nh.param("cmd_vel_timeout", cmd_vel_timeout_, cmd_vel_timeout_);
+  controller_nh.param("acceleration_limit", acceleration_limit_, acceleration_limit_);
+  controller_nh.param("effort_limit", effort_limit_, effort_limit_);
   algorithm_.setWheelData(wheel_r, half_distance_x, half_distance_y);
 
   left_front_joint_ = effort_joint_interface->getHandle("left_front_wheel_joint");
@@ -72,6 +83,7 @@ void HeroChassisController::starting(const ros::Time& /*time*/)
   right_back_pid_.reset();
   pose_ = {0.0, 0.0, 0.0};
   last_cmd_seconds_ = 0.0;
+  last_target_ = {0.0, 0.0, 0.0, 0.0};
 }
 
 void HeroChassisController::update(const ros::Time& time, const ros::Duration& period)
@@ -83,7 +95,8 @@ void HeroChassisController::update(const ros::Time& time, const ros::Duration& p
   cmd_vel.velocity_x = cmd.linear.x;
   cmd_vel.velocity_y = cmd.linear.y;
   cmd_vel.yaw_rate = cmd.angular.z;
-  const WheelVelocity target = algorithm_.calculateWheelVelocities(cmd_vel);
+  WheelVelocity target = algorithm_.calculateWheelVelocities(cmd_vel);
+  target = limitTargetAcceleration(target, period.toSec());
   WheelVelocity current;
   current.left_front = left_front_joint_.getVelocity();
   current.right_front = right_front_joint_.getVelocity();
@@ -130,10 +143,22 @@ void HeroChassisController::update(const ros::Time& time, const ros::Duration& p
   transform.setRotation(rotation);
   tf_broadcaster_.sendTransform(tf::StampedTransform(transform, time, "odom", "base_link"));
 
-  left_front_joint_.setCommand(left_front_pid_.computeCommand(error.left_front, period));
-  right_front_joint_.setCommand(right_front_pid_.computeCommand(error.right_front, period));
-  left_back_joint_.setCommand(left_back_pid_.computeCommand(error.left_back, period));
-  right_back_joint_.setCommand(right_back_pid_.computeCommand(error.right_back, period));
+  left_front_joint_.setCommand(limit(left_front_pid_.computeCommand(error.left_front, period), effort_limit_));
+  right_front_joint_.setCommand(limit(right_front_pid_.computeCommand(error.right_front, period), effort_limit_));
+  left_back_joint_.setCommand(limit(left_back_pid_.computeCommand(error.left_back, period), effort_limit_));
+  right_back_joint_.setCommand(limit(right_back_pid_.computeCommand(error.right_back, period), effort_limit_));
+}
+
+WheelVelocity HeroChassisController::limitTargetAcceleration(const WheelVelocity& target, double period)
+{
+  const double max_change = acceleration_limit_ * period;
+  WheelVelocity limited;
+  limited.left_front = last_target_.left_front + limit(target.left_front - last_target_.left_front, max_change);
+  limited.right_front = last_target_.right_front + limit(target.right_front - last_target_.right_front, max_change);
+  limited.left_back = last_target_.left_back + limit(target.left_back - last_target_.left_back, max_change);
+  limited.right_back = last_target_.right_back + limit(target.right_back - last_target_.right_back, max_change);
+  last_target_ = limited;
+  return limited;
 }
 
 void HeroChassisController::stopping(const ros::Time& /*time*/)
