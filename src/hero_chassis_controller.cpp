@@ -56,6 +56,11 @@ bool HeroChassisController::init(hardware_interface::EffortJointInterface* effor
   current_right_back_wheel_velocity_publisher_.reset(
       new realtime_tools::RealtimePublisher<std_msgs::Float64>(controller_nh, "wheel_velocity/current/right_back", 1));
 
+  reconfigure_server_.reset(new dynamic_reconfigure::Server<HeroChassisControllerConfig>(controller_nh));
+  reconfigure_server_->setCallback([this](HeroChassisControllerConfig& config, uint32_t) {
+    cutoff_frequency_.store(config.cutoff_frequency);
+  });
+
   return true;
 }
 
@@ -84,6 +89,7 @@ void HeroChassisController::update(const ros::Time& time, const ros::Duration& p
   current.right_front = right_front_joint_.getVelocity();
   current.left_back = left_back_joint_.getVelocity();
   current.right_back = right_back_joint_.getVelocity();
+  current = algorithm_.filterWheelVelocity(current, cutoff_frequency_.load(), period.toSec());
   const WheelVelocity error = algorithm_.calculateVelocityError(target, current);
 
   algorithm_.publishWheelVelocity(*target_left_front_wheel_velocity_publisher_,

@@ -64,6 +64,20 @@ WheelVelocity Algorithm::calculateVelocityError(const WheelVelocity& target_velo
   return error;
 }
 
+WheelVelocity Algorithm::filterWheelVelocity(const WheelVelocity& measured, double cutoff, double period)
+{
+  if (cutoff <= 0.0)
+    return measured;
+
+  const double time_constant = 1.0 / (2.0 * M_PI * cutoff);
+  const double weight = period / (time_constant + period);
+  filtered_velocity_.left_front += weight * (measured.left_front - filtered_velocity_.left_front);
+  filtered_velocity_.right_front += weight * (measured.right_front - filtered_velocity_.right_front);
+  filtered_velocity_.left_back += weight * (measured.left_back - filtered_velocity_.left_back);
+  filtered_velocity_.right_back += weight * (measured.right_back - filtered_velocity_.right_back);
+  return filtered_velocity_;
+}
+
 void Algorithm::publishWheelVelocity(realtime_tools::RealtimePublisher<std_msgs::Float64>& target_publisher,
                                      realtime_tools::RealtimePublisher<std_msgs::Float64>& current_publisher,
                                      double target_velocity, double current_velocity) const

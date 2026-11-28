@@ -3,6 +3,7 @@
 
 #include <control_toolbox/pid.h>
 #include <controller_interface/controller.h>
+#include <dynamic_reconfigure/server.h>
 #include <geometry_msgs/Twist.h>
 #include <hardware_interface/joint_command_interface.h>
 #include <nav_msgs/Odometry.h>
@@ -16,6 +17,8 @@
 #include <atomic>
 #include <memory>
 #include <string>
+
+#include <hero_chassis_controller/HeroChassisControllerConfig.h>
 
 #include "ros_package_template/algorithm.hpp"
 
@@ -85,6 +88,9 @@ class HeroChassisController : public controller_interface::Controller<hardware_i
   std::string frame_{"odom"};
   double cmd_vel_timeout_{0.5};
   ChassisPose pose_{0.0, 0.0, 0.0};
+  // 截止频率，单位 Hz。rqt_reconfigure 线程写，控制线程读
+  std::atomic<double> cutoff_frequency_{0.0};
+  std::shared_ptr<dynamic_reconfigure::Server<HeroChassisControllerConfig>> reconfigure_server_;
 };
 
 }  // namespace hero_chassis_controller
