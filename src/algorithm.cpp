@@ -64,6 +64,14 @@ WheelVelocity Algorithm::calculateVelocityError(const WheelVelocity& target_velo
   return error;
 }
 
+double Algorithm::limitPower(double effort, double speed, double power_limit) const
+{
+  const double power = std::fabs(effort * speed);
+  if (power <= power_limit)
+    return effort;
+  return effort * power_limit / power;
+}
+
 WheelVelocity Algorithm::filterWheelVelocity(const WheelVelocity& measured, double cutoff, double period)
 {
   if (cutoff <= 0.0)
@@ -92,6 +100,15 @@ void Algorithm::publishWheelVelocity(realtime_tools::RealtimePublisher<std_msgs:
   {
     current_publisher.msg_.data = current_velocity;
     current_publisher.unlockAndPublish();
+  }
+}
+
+void Algorithm::publishWheelPower(realtime_tools::RealtimePublisher<std_msgs::Float64>& publisher, double power) const
+{
+  if (publisher.trylock())
+  {
+    publisher.msg_.data = power;
+    publisher.unlockAndPublish();
   }
 }
 
