@@ -3,7 +3,7 @@
 
 #include <cmath>
 
-#include "ros_package_template/algorithm.hpp"
+#include "hero_chassis_controller/algorithm.hpp"
 
 using hero_chassis_controller::Algorithm;
 using hero_chassis_controller::ChassisPose;
@@ -23,7 +23,9 @@ Algorithm MakeAlgorithm()
 
 }  // namespace
 
-// 逆运动学：前进时四轮同速，横移时对角两轮同向、另一对反向
+/*!
+ * 逆运动学：前进时四轮同速，横移时对角两轮同向、另一对反向。
+ */
 TEST(AlgorithmTest, InverseKinematics)
 {
   const Algorithm algorithm = MakeAlgorithm();
@@ -41,7 +43,9 @@ TEST(AlgorithmTest, InverseKinematics)
   EXPECT_NEAR(-0.2 / kWheelRadius, strafe.right_back, 1e-9);
 }
 
-// 里程计：朝 +X 走 x 增加，朝 +Y 走 y 增加，自转只改变 yaw
+/*!
+ * 里程计：朝 +X 走 x 增加，朝 +Y 走 y 增加，自转只改变 yaw。
+ */
 TEST(AlgorithmTest, Odometry)
 {
   const Algorithm algorithm = MakeAlgorithm();

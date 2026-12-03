@@ -6,10 +6,10 @@ controller:
     half_distance_y: 0.4
     use_global_velocity: false
     global_frame: odom
+    cmd_vel_timeout: 0.5
     acceleration_limit: 25.0
     effort_limit: 5.0
     power_limit: 80.0
-    
 
     left_front_wheel_joint_pid:
       p: 0.6

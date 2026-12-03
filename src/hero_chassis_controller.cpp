@@ -1,5 +1,5 @@
 // Copyright 2026 clock0723
-#include "ros_package_template/hero_chassis_controller.hpp"
+#include "hero_chassis_controller/hero_chassis_controller.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -9,18 +9,21 @@ namespace hero_chassis_controller
 {
 namespace
 {
-// 把 value 卡在 [-range, range] 之间
+/*!
+ * 把 value 卡在 [-range, range] 之间。
+ */
 double limit(double value, double range)
 {
   return std::max(-range, std::min(range, value));
 }
 }  // namespace
 
-// 读参数、拿关节句柄、初始化 PID 和话题
+/*!
+ * 读参数、拿关节句柄、初始化 PID 和话题。
+ */
 bool HeroChassisController::init(hardware_interface::EffortJointInterface* effort_joint_interface,
                                  ros::NodeHandle& /*root_nh*/, ros::NodeHandle& controller_nh)
 {
-  // 读取底盘几何和限幅参数
   double wheel_r = 0.07625;
   double half_distance_x = 0.4;
   double half_distance_y = 0.4;
@@ -35,13 +38,11 @@ bool HeroChassisController::init(hardware_interface::EffortJointInterface* effor
   controller_nh.param("power_limit", power_limit_, power_limit_);
   algorithm_.setWheelData(wheel_r, half_distance_x, half_distance_y);
 
-  // 拿到四个轮子的关节句柄
   left_front_joint_ = effort_joint_interface->getHandle("left_front_wheel_joint");
   right_front_joint_ = effort_joint_interface->getHandle("right_front_wheel_joint");
   left_back_joint_ = effort_joint_interface->getHandle("left_back_wheel_joint");
   right_back_joint_ = effort_joint_interface->getHandle("right_back_wheel_joint");
 
-  // 每个轮子一个 PID，参数在各自的子命名空间下
   ros::NodeHandle left_front_pid_node(controller_nh, "left_front_wheel_joint_pid");
   ros::NodeHandle right_front_pid_node(controller_nh, "right_front_wheel_joint_pid");
   ros::NodeHandle left_back_pid_node(controller_nh, "left_back_wheel_joint_pid");
@@ -51,40 +52,38 @@ bool HeroChassisController::init(hardware_interface::EffortJointInterface* effor
   left_back_pid_.init(left_back_pid_node);
   right_back_pid_.init(right_back_pid_node);
 
-  // 速度指令订阅和里程计发布
   cmd_vel_subscriber_ =
       controller_nh.subscribe("/cmd_vel", 1, &HeroChassisController::cmdVelCallback, this);
   odom_publisher_ = controller_nh.advertise<nav_msgs::Odometry>("/odom", 50);
   cmd_vel_buffer_.writeFromNonRT(geometry_msgs::Twist());
 
-  // 每个轮子的目标转速和实际转速话题，方便用 rqt_plot 看曲线
   target_left_front_wheel_velocity_publisher_.reset(
-      new realtime_tools::RealtimePublisher<std_msgs::Float64>(controller_nh, "wheel_velocity/target/left_front", 1));
+      new Float64Publisher(controller_nh, "wheel_velocity/target/left_front", 1));
   target_right_front_wheel_velocity_publisher_.reset(
-      new realtime_tools::RealtimePublisher<std_msgs::Float64>(controller_nh, "wheel_velocity/target/right_front", 1));
+      new Float64Publisher(controller_nh, "wheel_velocity/target/right_front", 1));
   target_left_back_wheel_velocity_publisher_.reset(
-      new realtime_tools::RealtimePublisher<std_msgs::Float64>(controller_nh, "wheel_velocity/target/left_back", 1));
+      new Float64Publisher(controller_nh, "wheel_velocity/target/left_back", 1));
   target_right_back_wheel_velocity_publisher_.reset(
-      new realtime_tools::RealtimePublisher<std_msgs::Float64>(controller_nh, "wheel_velocity/target/right_back", 1));
+      new Float64Publisher(controller_nh, "wheel_velocity/target/right_back", 1));
   current_left_front_wheel_velocity_publisher_.reset(
-      new realtime_tools::RealtimePublisher<std_msgs::Float64>(controller_nh, "wheel_velocity/current/left_front", 1));
+      new Float64Publisher(controller_nh, "wheel_velocity/current/left_front", 1));
   current_right_front_wheel_velocity_publisher_.reset(
-      new realtime_tools::RealtimePublisher<std_msgs::Float64>(controller_nh, "wheel_velocity/current/right_front", 1));
+      new Float64Publisher(controller_nh, "wheel_velocity/current/right_front", 1));
   current_left_back_wheel_velocity_publisher_.reset(
-      new realtime_tools::RealtimePublisher<std_msgs::Float64>(controller_nh, "wheel_velocity/current/left_back", 1));
+      new Float64Publisher(controller_nh, "wheel_velocity/current/left_back", 1));
   current_right_back_wheel_velocity_publisher_.reset(
-      new realtime_tools::RealtimePublisher<std_msgs::Float64>(controller_nh, "wheel_velocity/current/right_back", 1));
+      new Float64Publisher(controller_nh, "wheel_velocity/current/right_back", 1));
   left_front_wheel_power_publisher_.reset(
-      new realtime_tools::RealtimePublisher<std_msgs::Float64>(controller_nh, "wheel_power/left_front", 1));
+      new Float64Publisher(controller_nh, "wheel_power/left_front", 1));
   right_front_wheel_power_publisher_.reset(
-      new realtime_tools::RealtimePublisher<std_msgs::Float64>(controller_nh, "wheel_power/right_front", 1));
+      new Float64Publisher(controller_nh, "wheel_power/right_front", 1));
   left_back_wheel_power_publisher_.reset(
-      new realtime_tools::RealtimePublisher<std_msgs::Float64>(controller_nh, "wheel_power/left_back", 1));
+      new Float64Publisher(controller_nh, "wheel_power/left_back", 1));
   right_back_wheel_power_publisher_.reset(
-      new realtime_tools::RealtimePublisher<std_msgs::Float64>(controller_nh, "wheel_power/right_back", 1));
+      new Float64Publisher(controller_nh, "wheel_power/right_back", 1));
 
-  // 动态参数：rqt_reconfigure 里改截止频率，控制周期内直接生效
-  reconfigure_server_.reset(new dynamic_reconfigure::Server<HeroChassisControllerConfig>(controller_nh));
+  reconfigure_server_.reset(
+      new dynamic_reconfigure::Server<HeroChassisControllerConfig>(controller_nh));
   reconfigure_server_->setCallback([this](HeroChassisControllerConfig& config, uint32_t) {
     cutoff_frequency_.store(config.cutoff_frequency);
   });
@@ -92,7 +91,9 @@ bool HeroChassisController::init(hardware_interface::EffortJointInterface* effor
   return true;
 }
 
-// 控制器启动时清掉历史状态
+/*!
+ * 控制器启动时清掉历史状态。
+ */
 void HeroChassisController::starting(const ros::Time& /*time*/)
 {
   left_front_pid_.reset();
@@ -104,20 +105,26 @@ void HeroChassisController::starting(const ros::Time& /*time*/)
   last_target_ = {0.0, 0.0, 0.0, 0.0};
 }
 
-// 每个控制周期跑一次：读指令、算目标、跑 PID、下发力矩
+/*!
+ * 每个控制周期跑一次：读指令、算目标、跑 PID、下发力矩。
+ */
 void HeroChassisController::update(const ros::Time& time, const ros::Duration& period)
 {
   const geometry_msgs::Twist cmd = readCommand(time);
   const WheelVelocity target = computeWheelTarget(cmd, period.toSec());
-  const WheelVelocity current = readWheelVelocity(period.toSec());
+  const WheelVelocity measured = readWheelVelocity();
+  const WheelVelocity current =
+      algorithm_.filterWheelVelocity(measured, cutoff_frequency_.load(), period.toSec());
   const WheelVelocity error = algorithm_.calculateVelocityError(target, current);
 
   publishWheelStates(target, current);
-  publishOdometry(time, current, period.toSec());
+  publishOdometry(time, measured, period.toSec());
   controlWheels(error, current, period);
 }
 
-// 从缓冲区取 /cmd_vel，太久没更新就当停车
+/*!
+ * 从缓冲区取 /cmd_vel，太久没更新就当停车。
+ */
 geometry_msgs::Twist HeroChassisController::readCommand(const ros::Time& time)
 {
   geometry_msgs::Twist cmd = *cmd_vel_buffer_.readFromRT();
@@ -126,8 +133,11 @@ geometry_msgs::Twist HeroChassisController::readCommand(const ros::Time& time)
   return cmd;
 }
 
-// 底盘速度换成轮速，再限制每个周期最多变多少
-WheelVelocity HeroChassisController::computeWheelTarget(const geometry_msgs::Twist& cmd, double period)
+/*!
+ * 底盘速度换成轮速，再限制每个周期最多变多少。
+ */
+WheelVelocity HeroChassisController::computeWheelTarget(const geometry_msgs::Twist& cmd,
+                                                         double period)
 {
   ChassisVelocity chassis_velocity;
   chassis_velocity.velocity_x = cmd.linear.x;
@@ -137,36 +147,47 @@ WheelVelocity HeroChassisController::computeWheelTarget(const geometry_msgs::Twi
   return limitTargetAcceleration(target, period);
 }
 
-// 读四个轮子的实际转速，并按截止频率做低通滤波
-WheelVelocity HeroChassisController::readWheelVelocity(double period)
+/*!
+ * 读四个轮子的实际转速，不做滤波，里程计要用原始值。
+ */
+WheelVelocity HeroChassisController::readWheelVelocity()
 {
   WheelVelocity current;
   current.left_front = left_front_joint_.getVelocity();
   current.right_front = right_front_joint_.getVelocity();
   current.left_back = left_back_joint_.getVelocity();
   current.right_back = right_back_joint_.getVelocity();
-  return algorithm_.filterWheelVelocity(current, cutoff_frequency_.load(), period);
+  return current;
 }
 
-// 把四个轮子的目标和实际转速发到话题上
-void HeroChassisController::publishWheelStates(const WheelVelocity& target, const WheelVelocity& current)
+/*!
+ * 把四个轮子的目标和实际转速发到话题上。
+ */
+void HeroChassisController::publishWheelStates(const WheelVelocity& target,
+                                               const WheelVelocity& current)
 {
   algorithm_.publishWheelVelocity(*target_left_front_wheel_velocity_publisher_,
-                                  *current_left_front_wheel_velocity_publisher_, target.left_front, current.left_front);
+                                  *current_left_front_wheel_velocity_publisher_, target.left_front,
+                                  current.left_front);
   algorithm_.publishWheelVelocity(*target_right_front_wheel_velocity_publisher_,
-                                  *current_right_front_wheel_velocity_publisher_, target.right_front,
-                                  current.right_front);
+                                  *current_right_front_wheel_velocity_publisher_,
+                                  target.right_front, current.right_front);
   algorithm_.publishWheelVelocity(*target_left_back_wheel_velocity_publisher_,
-                                  *current_left_back_wheel_velocity_publisher_, target.left_back, current.left_back);
+                                  *current_left_back_wheel_velocity_publisher_, target.left_back,
+                                  current.left_back);
   algorithm_.publishWheelVelocity(*target_right_back_wheel_velocity_publisher_,
-                                  *current_right_back_wheel_velocity_publisher_, target.right_back, current.right_back);
+                                  *current_right_back_wheel_velocity_publisher_, target.right_back,
+                                  current.right_back);
 }
 
-// 轮速换成底盘速度，积分出位姿，再发布里程计和 tf
-void HeroChassisController::publishOdometry(const ros::Time& time, const WheelVelocity& current, double period)
+/*!
+ * 轮速换成底盘速度，积分出位姿，再发布里程计和 tf。
+ */
+void HeroChassisController::publishOdometry(const ros::Time& time, const WheelVelocity& velocity,
+                                            double period)
 {
-  const ChassisVelocity velocity = algorithm_.calculateChassisVelocity(current);
-  pose_ = algorithm_.calculateOdometry(velocity, pose_, period);
+  const ChassisVelocity chassis_velocity = algorithm_.calculateChassisVelocity(velocity);
+  pose_ = algorithm_.calculateOdometry(chassis_velocity, pose_, period);
 
   geometry_msgs::Quaternion orientation;
   orientation.x = 0.0;
@@ -181,9 +202,9 @@ void HeroChassisController::publishOdometry(const ros::Time& time, const WheelVe
   odom.pose.pose.position.x = pose_.x;
   odom.pose.pose.position.y = pose_.y;
   odom.pose.pose.orientation = orientation;
-  odom.twist.twist.linear.x = velocity.velocity_x;
-  odom.twist.twist.linear.y = velocity.velocity_y;
-  odom.twist.twist.angular.z = velocity.yaw_rate;
+  odom.twist.twist.linear.x = chassis_velocity.velocity_x;
+  odom.twist.twist.linear.y = chassis_velocity.velocity_y;
+  odom.twist.twist.angular.z = chassis_velocity.yaw_rate;
   odom_publisher_.publish(odom);
 
   tf::Transform transform;
@@ -194,23 +215,28 @@ void HeroChassisController::publishOdometry(const ros::Time& time, const WheelVe
   tf_broadcaster_.sendTransform(tf::StampedTransform(transform, time, "odom", "base_link"));
 }
 
-// 四个轮子各跑一遍 PID，再依次做力矩限幅、功率限制、发功率、下发力矩
+/*!
+ * 四个轮子各跑一遍 PID。
+ */
 void HeroChassisController::controlWheels(const WheelVelocity& error, const WheelVelocity& current,
                                           const ros::Duration& period)
 {
-  controlWheel(left_front_pid_, left_front_joint_, *left_front_wheel_power_publisher_, error.left_front,
-               current.left_front, period);
-  controlWheel(right_front_pid_, right_front_joint_, *right_front_wheel_power_publisher_, error.right_front,
-               current.right_front, period);
-  controlWheel(left_back_pid_, left_back_joint_, *left_back_wheel_power_publisher_, error.left_back, current.left_back,
-               period);
-  controlWheel(right_back_pid_, right_back_joint_, *right_back_wheel_power_publisher_, error.right_back,
-               current.right_back, period);
+  controlWheel(left_front_pid_, left_front_joint_, *left_front_wheel_power_publisher_,
+               error.left_front, current.left_front, period);
+  controlWheel(right_front_pid_, right_front_joint_, *right_front_wheel_power_publisher_,
+               error.right_front, current.right_front, period);
+  controlWheel(left_back_pid_, left_back_joint_, *left_back_wheel_power_publisher_, error.left_back,
+               current.left_back, period);
+  controlWheel(right_back_pid_, right_back_joint_, *right_back_wheel_power_publisher_,
+               error.right_back, current.right_back, period);
 }
 
-// 一个轮子：算力矩、限幅、算功率发话题、下发力矩
-void HeroChassisController::controlWheel(control_toolbox::Pid& pid, hardware_interface::JointHandle& joint,
-                                         realtime_tools::RealtimePublisher<std_msgs::Float64>& power_publisher,
+/*!
+ * 一个轮子：算力矩、限幅、算功率发话题、下发力矩。
+ */
+void HeroChassisController::controlWheel(control_toolbox::Pid& pid,
+                                         hardware_interface::JointHandle& joint,
+                                         Float64Publisher& power_publisher,
                                          double error, double speed, const ros::Duration& period)
 {
   double effort = limit(pid.computeCommand(error, period), effort_limit_);
@@ -221,20 +247,29 @@ void HeroChassisController::controlWheel(control_toolbox::Pid& pid, hardware_int
   joint.setCommand(effort);
 }
 
-// 限制目标轮速每个周期最多变多少，避免突然加速
-WheelVelocity HeroChassisController::limitTargetAcceleration(const WheelVelocity& target, double period)
+/*!
+ * 限制目标轮速每个周期最多变多少，避免突然加速。
+ */
+WheelVelocity HeroChassisController::limitTargetAcceleration(const WheelVelocity& target,
+                                                            double period)
 {
   const double max_change = acceleration_limit_ * period;
   WheelVelocity limited;
-  limited.left_front = last_target_.left_front + limit(target.left_front - last_target_.left_front, max_change);
-  limited.right_front = last_target_.right_front + limit(target.right_front - last_target_.right_front, max_change);
-  limited.left_back = last_target_.left_back + limit(target.left_back - last_target_.left_back, max_change);
-  limited.right_back = last_target_.right_back + limit(target.right_back - last_target_.right_back, max_change);
+  limited.left_front =
+      last_target_.left_front + limit(target.left_front - last_target_.left_front, max_change);
+  limited.right_front =
+      last_target_.right_front + limit(target.right_front - last_target_.right_front, max_change);
+  limited.left_back =
+      last_target_.left_back + limit(target.left_back - last_target_.left_back, max_change);
+  limited.right_back =
+      last_target_.right_back + limit(target.right_back - last_target_.right_back, max_change);
   last_target_ = limited;
   return limited;
 }
 
-// 控制器停止时把力矩清零
+/*!
+ * 控制器停止时把力矩清零。
+ */
 void HeroChassisController::stopping(const ros::Time& /*time*/)
 {
   left_front_joint_.setCommand(0.0);
@@ -243,16 +278,19 @@ void HeroChassisController::stopping(const ros::Time& /*time*/)
   right_back_joint_.setCommand(0.0);
 }
 
-// 收到 /cmd_vel 后换算到 base_link 并存进缓冲区
+/*!
+ * 收到 /cmd_vel 后换算到 base_link 并存进缓冲区。
+ */
 void HeroChassisController::cmdVelCallback(const geometry_msgs::Twist& msg)
 {
   geometry_msgs::Twist cmd = msg;
 
   if (global_cmd_)
   {
-    const tf::Stamped<tf::Vector3> linear(tf::Vector3(msg.linear.x, msg.linear.y, msg.linear.z), ros::Time(0), frame_);
-    const tf::Stamped<tf::Vector3> angular(tf::Vector3(msg.angular.x, msg.angular.y, msg.angular.z), ros::Time(0),
-                                           frame_);
+    const tf::Stamped<tf::Vector3> linear(tf::Vector3(msg.linear.x, msg.linear.y, msg.linear.z),
+                                          ros::Time(0), frame_);
+    const tf::Stamped<tf::Vector3> angular(tf::Vector3(msg.angular.x, msg.angular.y, msg.angular.z),
+                                           ros::Time(0), frame_);
     tf::Stamped<tf::Vector3> base_linear;
     tf::Stamped<tf::Vector3> base_angular;
 
@@ -281,4 +319,5 @@ void HeroChassisController::cmdVelCallback(const geometry_msgs::Twist& msg)
 
 }  // namespace hero_chassis_controller
 
-PLUGINLIB_EXPORT_CLASS(hero_chassis_controller::HeroChassisController, controller_interface::ControllerBase)
+PLUGINLIB_EXPORT_CLASS(hero_chassis_controller::HeroChassisController,
+                       controller_interface::ControllerBase)

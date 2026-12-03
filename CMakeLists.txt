@@ -103,7 +103,7 @@ install(
 
 # Mark cpp header files for installation
 install(
-    DIRECTORY include/ros_package_template/
+    DIRECTORY include/hero_chassis_controller/
     DESTINATION ${CATKIN_PACKAGE_INCLUDE_DESTINATION}
     FILES_MATCHING PATTERN "*.hpp"
 )
@@ -111,6 +111,12 @@ install(
 # Mark other files for installation
 install(
     DIRECTORY doc
+    DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
+)
+
+# launch、config、cfg 也要装，否则 install 之后 roslaunch 找不到
+install(
+    DIRECTORY launch config cfg
     DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
 )
 
