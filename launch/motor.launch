@@ -1,0 +1,16 @@
+<launch>
+  <param name="robot_description"
+         command="$(find xacro)/xacro $(find rm_description_for_task)/urdf/hero/hero.urdf.xacro
+                  load_chassis:=true use_simulation:=false"/>
+
+  <rosparam file="$(find rm_hw)/config/actuator_coefficient.yaml" command="load" ns="rm_hw"/>
+  <rosparam file="$(find hero_chassis_controller)/config/motor.yaml" command="load"/>
+  <rosparam file="$(find hero_chassis_controller)/config/default.yaml" command="load"/>
+
+  <node name="rm_hw" pkg="rm_hw" type="rm_hw" output="screen"/>
+
+  <node name="controller_spawner" pkg="controller_manager" type="spawner"
+        output="screen"
+        args="controller/hero_chassis_controller
+              controller/joint_state_controller"/>
+</launch>

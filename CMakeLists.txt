@@ -14,6 +14,7 @@ find_package(catkin REQUIRED
     COMPONENTS
     control_toolbox
     controller_interface
+    dynamic_reconfigure
     geometry_msgs
     hardware_interface
     nav_msgs
@@ -37,6 +38,10 @@ find_package(catkin REQUIRED
 ## LIBRARIES: libraries you create in this project that dependent projects also need
 ## CATKIN_DEPENDS: catkin_packages dependent projects also need
 ## DEPENDS: system dependencies of this project that dependent projects also need
+generate_dynamic_reconfigure_options(
+    cfg/HeroChassisController.cfg
+)
+
 catkin_package(
     INCLUDE_DIRS
     include
@@ -44,6 +49,7 @@ catkin_package(
     CATKIN_DEPENDS
     control_toolbox
     controller_interface
+    dynamic_reconfigure
     geometry_msgs
     hardware_interface
     nav_msgs
@@ -74,6 +80,7 @@ target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_14)
 
 add_dependencies(${PROJECT_NAME}
     ${catkin_EXPORTED_TARGETS}
+    ${${PROJECT_NAME}_EXPORTED_TARGETS}
     )
 
 ## Specify libraries to link executable targets against
@@ -96,7 +103,7 @@ install(
 
 # Mark cpp header files for installation
 install(
-    DIRECTORY include/ros_package_template/
+    DIRECTORY include/hero_chassis_controller/
     DESTINATION ${CATKIN_PACKAGE_INCLUDE_DESTINATION}
     FILES_MATCHING PATTERN "*.hpp"
 )
@@ -104,6 +111,12 @@ install(
 # Mark other files for installation
 install(
     DIRECTORY doc
+    DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
+)
+
+# launch、config、cfg 也要装，否则 install 之后 roslaunch 找不到
+install(
+    DIRECTORY launch config cfg
     DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
 )
 

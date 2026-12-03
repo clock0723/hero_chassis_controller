@@ -25,9 +25,14 @@
   <depend>tf</depend>
 
   <build_depend>roslint</build_depend>
+
   <exec_depend>controller_manager</exec_depend>
   <exec_depend>joint_state_controller</exec_depend>
+  <exec_depend>roslaunch</exec_depend>
+  <exec_depend>xacro</exec_depend>
   <exec_depend>rm_description_for_task</exec_depend>
+  <exec_depend>rm_hw</exec_depend>
+  <exec_depend>rm_gazebo</exec_depend>
 
   <export>
     <controller_interface plugin="${prefix}/hero_chassis_controller_plugins.xml"/>
